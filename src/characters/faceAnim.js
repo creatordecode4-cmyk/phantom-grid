@@ -146,13 +146,14 @@ export function createFaceAnimator(THREE, rig) {
     mouth.wide += (vis.wide - mouth.wide) * (1 - Math.exp(-20 * dt));
     mouth.press += (vis.press - mouth.press) * (1 - Math.exp(-30 * dt));
     stress *= Math.exp(-5 * dt); question *= Math.exp(-1.4 * dt);
+    // (a little more than the measured shapes: at game distance a 12 mm opening is hard to see moving)
     if (sp) { speak = mouth.jaw / 12; lips = mouth.wide; }
 
     // ---- the bones ----
     // (a fix may close the jaw further than the model was made: then speaking opens it from there)
     // (lips pressed together for m, b, p: even a mouth the mood holds open closes for them)
     // (and never wider than a real shout)
-    const jaw = Math.min(22, Math.max(hasFix ? fix.jaw : 0, now.jaw * (1 - mouth.press * (sp ? 1 : 0)) + fix.jaw + speak * 12));
+    const jaw = Math.min(22, Math.max(hasFix ? fix.jaw : 0, now.jaw * (1 - mouth.press * (sp ? 1 : 0)) + fix.jaw + speak * 14.5));
     place('jaw', 0, 0, 0, q.setFromAxisAngle(X, (jaw * mm) / F.jawArm));
     const lidL = Math.max(-0.35, Math.min(1, Math.max(now.lidL, 0) + blink * (1 - Math.max(now.lidL, 0)) + Math.min(now.lidL, 0) * (1 - blink)));
     const lidR = Math.max(-0.35, Math.min(1, Math.max(now.lidR, 0) + blink * (1 - Math.max(now.lidR, 0)) + Math.min(now.lidR, 0) * (1 - blink)));

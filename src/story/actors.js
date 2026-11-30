@@ -171,6 +171,19 @@ export function createActors({ scene, city, materials, player, vehicles, camera 
     return shadeMats.get(key);
   }
 
+  // A PERSON IN THE STREET (extra: [r, g, b]): this used to be one flat dark color over the whole body - a statue with
+  // no face, whose mouth could not be seen to move. Now: clothes of that color (a jacket a little lighter than the
+  // trousers), dark hair, and a real face with its own skin tone, so the lips move when they talk.
+  const SKINS = [[1, 1, 1], [0.86, 0.78, 0.72], [0.7, 0.58, 0.5], [1.06, 1, 0.96], [0.56, 0.45, 0.38]];
+  const HAIR = [[0.05, 0.045, 0.04], [0.16, 0.11, 0.07], [0.09, 0.07, 0.06], [0.3, 0.22, 0.14]];
+  function plain(c, seed) {
+    let h = 0; for (const ch of String(seed)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    // (the story's colors are light values; the outfit wants colors as they look on screen)
+    const srgb = (v, k) => Math.min(1, Math.pow(Math.max(0, v * k), 1 / 2.2));
+    const coat = c.map((v) => srgb(v, 1.5)), pants = c.map((v) => srgb(v, 0.55));
+    return { coat, pants, patch: coat, scarf: coat, head: HAIR[h % HAIR.length], skin: SKINS[(h >> 3) % SKINS.length] };
+  }
+
   // SALVAGED CLOTHES (the Tidewalkers of Chapter 3): extra = { pants, coat, patch, scarf, head } colors [r, g, b].
   // One material colors the body by height (trousers, a coat with patches of other cloth, a scarf, a hood);
   // all of them share one shader program. The face (the front of the head, above the chin) keeps the body's
@@ -187,6 +200,7 @@ export function createActors({ scene, city, materials, player, vehicles, camera 
       uMinY: { value: bb.min.y }, uSpanY: { value: Math.max(0.01, bb.max.y - bb.min.y) },
       uPants: { value: C(o.pants, [0.08, 0.08, 0.09]) }, uCoat: { value: C(o.coat, [0.18, 0.16, 0.13]) }, uPatch: { value: C(o.patch, [0.1, 0.16, 0.2]) },
       uScarf: { value: C(o.scarf, [0.35, 0.12, 0.08]) }, uHead: { value: C(o.head, [0.12, 0.11, 0.1]) },
+      uSkin: { value: new THREE.Color(...(o.skin || [1, 1, 1])) },
     };
     const src = player.rig.mesh.material, chin = player.rig.def && player.rig.def.info ? player.rig.def.info.chinY || 0 : 0;
     const pic = chin > 0 && src && src.map ? src.map : null;          // (no picture or no chin: no face, all cloth)
@@ -195,7 +209,7 @@ export function createActors({ scene, city, materials, player, vehicles, camera 
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, u);
       sh.vertexShader = 'varying vec3 vTideP;\nvarying vec3 vTideN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvTideP = position;\n\tvTideN = normal;');
-      sh.fragmentShader = 'uniform float uMinY, uSpanY, uChin;\nuniform vec3 uPants, uCoat, uPatch, uScarf, uHead;\nvarying vec3 vTideP;\nvarying vec3 vTideN;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      sh.fragmentShader = 'uniform float uMinY, uSpanY, uChin;\nuniform vec3 uPants, uCoat, uPatch, uScarf, uHead, uSkin;\nvarying vec3 vTideP;\nvarying vec3 vTideN;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
 	{
 		vec3 pic = diffuseColor.rgb;          // (the body's own picture: only the face keeps it)
 		float h = ( vTideP.y - uMinY ) / uSpanY;
@@ -208,12 +222,14 @@ export function createActors({ scene, city, materials, player, vehicles, camera 
 		c = mix( c, uHead, smoothstep( 0.86, 0.88, h ) );
 		// the face: above the chin, below the forehead, on the front of the head
 		float face = smoothstep( uChin - 0.005, uChin + 0.015, vTideP.y ) * ( 1.0 - smoothstep( uChin + 0.16, uChin + 0.185, vTideP.y ) ) * smoothstep( 0.3, 0.55, normalize( vTideN ).z );
-		diffuseColor.rgb = mix( c, pic, face );
+		diffuseColor.rgb = mix( c, pic * uSkin, face );
 	}`);
     };
     m.customProgramCacheKey = () => 'tideOutfit';
     // the soft fill light from the camera (faces are not black at night), a matt head
-    applyCharacterLook(m, chin);
+    // (and the speaking mouth of the body they are copied from: the lips part and show the dark inside)
+    const A = player.rig;
+    applyCharacterLook(m, chin, A && A.face && A.lip ? { jaw: A.face.jawBone, head: A.face.headBone, p: A.face.lipPoint, ref: 0.007 * (A.height / 1.8) } : null);
     shadeMats.set(key, m);
     return m;
   }
@@ -276,7 +292,7 @@ export function createActors({ scene, city, materials, player, vehicles, camera 
       root.add(m);
       a.mannequin = true; a.tag = true; a.ready = true;
     };
-    if (spec.extra && player.rig) finish(cloneRig(THREE, player.rig, Array.isArray(spec.extra) ? shade(spec.extra) : outfit(spec.extra)));
+    if (spec.extra && player.rig) finish(cloneRig(THREE, player.rig, Array.isArray(spec.extra) ? outfit(plain(spec.extra, spec.id || spec.name || '')) : outfit(spec.extra)));
     else if (spec.model) {
       rigOf(spec.model).then((entry) => {
         if (!entry) return fallback();
