@@ -541,7 +541,7 @@ export function buildProps(ctx) {
         else addTree(p[0], ground, p[1], 0.82);
         addDecal(dc, neon ? 'treePit' : 'grate', p[0], p[1], neon ? 1.3 : 1.5, neon ? 1.3 : 1.5, toStreet, ground + 0.013, 1);
         take(s, 1.3);
-        circles.push({ x: p[0], z: p[1], r: 0.25 });
+        circles.push({ x: p[0], z: p[1], r: 0.25, trunk: true });   // (trunk: the camera does not look through it)
       }
     }
 

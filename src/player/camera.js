@@ -62,6 +62,30 @@ export function createCameraRig(camera, city) {
     return best;
   }
 
+  // How far from (ox, oz) along the flat direction (dx, dz) until a tree trunk (padded) is in the way?
+  // (the street trees stand at the curb: a car on the sidewalk, or a sharp turn, can put one between the camera
+  //  and the car - then the camera comes closer instead of showing a big trunk over the whole screen)
+  function castTrunks(ox, oz, dx, dz, maxDist) {
+    const l = Math.hypot(dx, dz);
+    if (l < 1e-4 || room) return maxDist;
+    dx /= l; dz /= l;
+    const pad = 0.45, seen = new Set();
+    let best = maxDist;
+    for (const t of [0, 0.5, 1]) {
+      const cell = city.colliders.near(ox + dx * maxDist * t, oz + dz * maxDist * t);
+      for (const c of cell.circles) {
+        if (!c.trunk || seen.has(c)) continue;
+        seen.add(c);
+        const ex = c.x - ox, ez = c.z - oz, along = ex * dx + ez * dz;
+        if (along < 0.3 || along > best + pad) continue;
+        const side = Math.abs(ex * dz - ez * dx), rr = c.r + pad;
+        if (side >= rr) continue;
+        best = Math.min(best, Math.max(0, along - Math.sqrt(rr * rr - side * side)));
+      }
+    }
+    return best;
+  }
+
   // Turn the camera. dx, dy are already in radians.
   function rotate(dx, dy) {
     if (dx === 0 && dy === 0) return;
@@ -105,6 +129,9 @@ export function createCameraRig(camera, city) {
     const free = castRay(sx, pivot.y, sz, -dir.x, -dir.y, -dir.z, room && room.dist ? Math.min(C.distance, room.dist) : C.distance);
     const want = Math.max(0.45, free);
     dist = want < dist ? want : damp(dist, want, 4, dt); // go in at once, come out slowly
+    const hor = Math.hypot(dir.x, dir.z) || 1;
+    const trunk = castTrunks(sx, sz, -dir.x, -dir.z, dist * hor) / hor;
+    if (trunk < dist) dist = damp(dist, Math.max(0.45, trunk), 9, dt);   // (a tree trunk behind him: closer, smoothly)
 
     let cx = sx - dir.x * dist, cy = pivot.y - dir.y * dist, cz = sz - dir.z * dist;
     // a wall right behind the player: the camera rises a little and looks over the shoulder instead of sitting
@@ -178,9 +205,13 @@ export function createCameraRig(camera, city) {
     dir.set(Math.sin(yaw) * cp, -sp, Math.cos(yaw) * cp);
     const wantDist = close ? 4.1 * big + Math.min(1.5, speed * 0.03) : 6.3 * big + Math.min(4.8, speed * 0.085);
     const free = castRay(pivot.x, pivot.y, pivot.z, -dir.x, -dir.y, -dir.z, wantDist);
+    // (a tree trunk in the way: the camera glides in front of it - quickly, but not with a jump)
+    const hor = Math.hypot(dir.x, dir.z) || 1;
+    const trunk = castTrunks(pivot.x, pivot.z, -dir.x, -dir.z, wantDist * hor) / hor;
     const want = Math.max(1.6, free);
     if (chaseDist > want + 3) chaseDist = want + 3;
     chaseDist = want < chaseDist ? want : damp(chaseDist, want, 3, dt);
+    if (trunk < chaseDist) chaseDist = damp(chaseDist, Math.max(1.6, trunk), 9, dt);
     let cx = pivot.x - dir.x * chaseDist, cy = pivot.y - dir.y * chaseDist + 0.55, cz = pivot.z - dir.z * chaseDist;
     // a crash shakes the camera for a moment
     if (shake > 0.001) { cx += (Math.random() - 0.5) * shake * 0.5; cy += (Math.random() - 0.5) * shake * 0.4; cz += (Math.random() - 0.5) * shake * 0.5; }
