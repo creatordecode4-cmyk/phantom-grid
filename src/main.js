@@ -341,6 +341,7 @@ async function boot() {
   let missionState = missions.state;
   const obstacles = [];         // what the people step away from: the player or the player's car
   const carObstacles = [];      // what the traffic must not drive into: the same, and every other real vehicle
+  const pedObstacles = [];      // what the people walk round: the same as obstacles, and every other vehicle standing or rolling near them
   const _mark = new THREE.Vector3();
 
   // -------------------------------------------------------------------- quality
@@ -527,7 +528,12 @@ async function boot() {
     }
     vehicles.cargo.circles((x, z, r) => carObstacles.push({ x, z, r }));
     city.traffic.update(dt, time, px, pz, carObstacles, city.people.people, night, police.sirens(sirens));
-    city.people.update(dt, time, px, pz, obstacles, night, rain > 0.3 ? 1 : 0);
+    // (the people also walk round the other vehicles - a car left on the sidewalk, a police car that stopped there,
+    //  a parked bike - instead of through them; those have no speed here, so only the player's car can knock somebody over)
+    pedObstacles.length = 0;
+    for (const o of obstacles) pedObstacles.push(o);
+    for (let i = obstacles.length; i < carObstacles.length; i++) { const o = carObstacles[i]; if (Math.abs(o.x - px) < 90 && Math.abs(o.z - pz) < 90) pedObstacles.push({ x: o.x, z: o.z, r: o.r }); }
+    city.people.update(dt, time, px, pz, pedObstacles, night, rain > 0.3 ? 1 : 0);
     for (const e of city.traffic.events) if (e.type === 'honk') sound.honk(clamp(1.3 - Math.hypot(e.x - px, e.z - pz) / 45, 0, 1));
 
     // ---- lamps of the traffic near the player (light dots; brake lights also by day) ----
