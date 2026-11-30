@@ -141,7 +141,8 @@ export function createVehicles({ scene, city, materials, sound, weather, carLib 
       const door = new THREE.Group();
       door.position.set(d.origin[0], d.origin[1], d.origin[2]);
       const skin = new THREE.Mesh(d.paint, mats.carPaint);
-      skin.castShadow = true;
+      // (the door takes shadows like the body around it: without that it was a lighter patch on the side of the car)
+      skin.castShadow = true; skin.receiveShadow = true;
       addLining(skin);
       const win = new THREE.Mesh(d.glass, glassMat);
       win.renderOrder = 16;

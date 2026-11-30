@@ -368,7 +368,7 @@ export function buildProps(ctx) {
   S('dumpster', M.makeDumpster(), mats.prop, { maxDistance: 130, useColor: true });
   S('barrier', M.makeBarrier(), mats.prop, { maxDistance: 320 });
   // parked cars: four types, metallic paint with a clear coat
-  for (const kind of ['sedan', 'suv', 'van', 'coupe']) S(kind, makeCar(kind), mats.carPaint, { maxDistance: 150, useColor: true });
+  for (const kind of ['sedan', 'suv', 'van', 'coupe']) S(kind, makeCar(kind, { lowDetail: true }), mats.carPaint, { maxDistance: 150, useColor: true });
   // cars from model files (assets/vehicles): they bring their own colors
   const modelKinds = ctx.carLib ? ctx.carLib.kinds : [];
   for (const kind of modelKinds) S(kind, ctx.carLib.geo[kind], mats.carPaint, { maxDistance: 150, useColor: true });

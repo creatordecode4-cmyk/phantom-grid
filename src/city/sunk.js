@@ -101,8 +101,8 @@ export function buildSunk(ctx) {
   const antennaSet = S('sunkAntenna', M.makeAntenna(), mats.prop, { maxDistance: 220 });
   const dishSet = S('sunkDish', M.makeDish(), mats.prop, { maxDistance: 200 });
   const skiffSet = S('sunkSkiff', makeSkiff(), mats.prop, { maxDistance: 260, useColor: true });
-  const sunkenA = S('sunkenCarA', makeCar('sedan'), mats.prop, { maxDistance: 140, useColor: true, castShadow: false });
-  const sunkenB = S('sunkenCarB', makeCar('van'), mats.prop, { maxDistance: 140, useColor: true, castShadow: false });
+  const sunkenA = S('sunkenCarA', makeCar('sedan', { lowDetail: true }), mats.prop, { maxDistance: 140, useColor: true, castShadow: false });
+  const sunkenB = S('sunkenCarB', makeCar('van', { lowDetail: true }), mats.prop, { maxDistance: 140, useColor: true, castShadow: false });
   const P = kit.parts;
 
   // which lot (building) is at a point, and how high it is there
