@@ -235,7 +235,7 @@ async function boot() {
   scene.add(flashLight);
   const sirens = [], tags = [];
   const CAM_MODES = ['chase', 'close', 'hood', 'cockpit'];
-  let baseFov = CONFIG.camera.fov, fovNow = CONFIG.camera.fov, pixelH = 720, stars = 0, memoryNow = 0, cineNow = 0.3;
+  let baseFov = CONFIG.camera.fov, fovNow = CONFIG.camera.fov, pixelH = 720, stars = 0, memoryNow = 0, cineNow = 0;
   const missions = createMissions({ scene, city, vehicles, hud, sound });
 
   // ------------------------------------------------- Phase 4: the story
@@ -628,7 +628,7 @@ async function boot() {
       memoryNow += ((S ? S.memory : 0) - memoryNow) * Math.min(1, dt * 2.2);
       if (postfx.setMemory) postfx.setMemory(memoryNow < 0.002 ? 0 : memoryNow);
       // (the cinematic look: full in a film scene, a touch of it while playing - it glides, no jump at a cut)
-      cineNow += ((film ? 1 : CONFIG.cineLook ?? 0.3) - cineNow) * Math.min(1, dt * 1.6);
+      cineNow += ((film ? CONFIG.cineFilm ?? 0.3 : CONFIG.cineLook ?? 0) - cineNow) * Math.min(1, dt * 1.6);
       if (postfx.setCine) postfx.setCine(cineNow);
       hud.setWindscreen(!film && driving && rain > 0.3 && (view === 'hood' || view === 'cockpit') && !!vehicles.active && vehicles.active.isCar);
     }
@@ -794,7 +794,7 @@ async function boot() {
       else setCharacterFill(fill);
       // the rim light (a cold edge round the people, like film lighting): strong in a film scene at night, a little
       // while playing, almost none in full sun
-      setCharacterRim((0.06 + 0.3 * cineNow) * (0.25 + 0.75 * (1 - bright)) / Math.max(li.exposure || 1, 0.25));
+      setCharacterRim((0.05 + 0.25 * cineNow) * (0.25 + 0.75 * (1 - bright)) / Math.max(li.exposure || 1, 0.25));
     }
     // (in a film scene the near detail - props, the docks' crews and machines - is around the CAMERA, which may be
     //  far from where the player stands: nothing pops in or is missing in the shot)

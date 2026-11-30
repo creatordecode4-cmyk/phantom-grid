@@ -172,9 +172,9 @@ export function createPostFX(renderer) {
         col = ( col + texture2D( tScene, vUv - sd * sk ).rgb + texture2D( tScene, vUv - sd * sk * 2.0 ).rgb + texture2D( tScene, vUv - sd * sk * 3.0 ).rgb ) * 0.25;
       }
       // ---- CINEMATIC: a lens with little depth of field - the edges of the picture go soft, the middle stays sharp ----
-      if ( uCine > 0.01 ) {
+      if ( uCine > 0.6 ) {
         vec2 cd = ( vUv - vec2( 0.5, 0.52 ) ) * vec2( 1.0, 1.25 );
-        float soft = smoothstep( 0.06, 0.32, dot( cd, cd ) ) * uCine;
+        float soft = smoothstep( 0.06, 0.32, dot( cd, cd ) ) * ( uCine - 0.6 ) * 2.5;
         if ( soft > 0.01 ) {
           vec2 px = soft * 2.2 / uRes;
           vec3 b = texture2D( tScene, vUv + vec2( px.x, px.y ) ).rgb + texture2D( tScene, vUv + vec2( -px.x, px.y ) ).rgb

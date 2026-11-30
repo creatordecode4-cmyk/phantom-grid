@@ -193,23 +193,55 @@ export function makeCar(kind, opts = {}) {
   const TRIM = { c: lin([0.06, 0.06, 0.065]), d: [0.7, 0.2, 0, 0] };
   const use = (m) => { mb.color(m.c[0], m.c[1], m.c[2], 1); mb.data(m.d[0], m.d[1], m.d[2], m.d[3]); };
 
-  // points of one ring: right side from the bottom to the top middle, then the left side
+  // THE BODY: the rings of the spec are only control points. Between them the shape is drawn with smooth curves
+  // (Catmull-Rom) - along the car (4 steps between two rings) and around it (4 steps between two points of a ring),
+  // so the body is round like a real car's: no flat panels and hard creases.
+  const cr = (a, b, c, d, t) => { const t2 = t * t, t3 = t2 * t; return 0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3); };
+  const KEYS = ['z', 'yb', 'ys', 'yt', 'wb', 'ws', 'wt'];
+  const SUB_L = opts.lowDetail ? 2 : 4, SUB_C = opts.lowDetail ? 2 : 4;
+  const R = spec.rings, rl = [];                      // the smooth rings: { ...ring, g: which gap of the spec }
+  for (let g = 0; g < R.length - 1; g++) {
+    const a = R[Math.max(0, g - 1)], b = R[g], c = R[g + 1], d = R[Math.min(R.length - 1, g + 2)];
+    for (let k = 0; k < SUB_L; k++) {
+      const t = k / SUB_L, r = { g };
+      for (const key of KEYS) r[key] = cr(a[key], b[key], c[key], d[key], t);
+      rl.push(r);
+    }
+  }
+  rl.push({ ...R[R.length - 1], g: R.length - 2 });
+  // one ring: the control points of the right half (bottom to the middle of the roof), the curve through them,
+  // then the left half as its mirror. cat[i]: which band each piece is (0 sill, 1-2 door, 3 window band, 4 top)
+  const halfCtl = (r) => [
+    [r.wb * 0.82, r.yb], [r.wb, r.yb + 0.14], [r.ws, r.yb + (r.ys - r.yb) * 0.62],
+    [r.ws * 0.985, r.ys], [r.wt, r.yt], [0, r.yt + 0.035],
+  ];
+  const cat = [];
   const ringPts = (r) => {
-    const half = [
-      [r.wb * 0.82, r.yb], [r.wb, r.yb + 0.14], [r.ws, r.yb + (r.ys - r.yb) * 0.62],
-      [r.ws * 0.985, r.ys], [r.wt, r.yt], [0, r.yt + 0.035],
-    ];
+    const h = halfCtl(r), half = [];
+    cat.length = 0;
+    for (let i = 0; i < h.length - 1; i++) {
+      // (the sill and the window line stay crisp: straight pieces; the door and the roof are curved)
+      const steps = i === 0 || i === 3 ? 1 : SUB_C;
+      const p0 = h[Math.max(0, i - 1)], p1 = h[i], p2 = h[i + 1], p3 = i + 2 < h.length ? h[i + 2] : [-h[i][0], h[i][1]];
+      for (let k = 0; k < steps; k++) {
+        const t = k / steps;
+        half.push(steps === 1 ? [p1[0], p1[1]] : [cr(p0[0], p1[0], p2[0], p3[0], t), cr(p0[1], p1[1], p2[1], p3[1], t)]);
+        cat.push(i);
+      }
+    }
+    half.push(h[h.length - 1]);
     const pts = half.map(([x, y]) => [x, y, r.z]);
     for (let i = half.length - 2; i >= 0; i--) pts.push([-half[i][0], half[i][1], r.z]);
     return pts;
   };
-  const rings = spec.rings.map(ringPts);
+  const rings = rl.map(ringPts);
+  const catR = cat.slice(), nh = catR.length;            // pieces on one half
   const n = rings[0].length;
-  for (let g = 0; g < rings.length - 1; g++) {
-    const A = rings[g], B = rings[g + 1];
+  for (let gi = 0; gi < rings.length - 1; gi++) {
+    const A = rings[gi], B = rings[gi + 1], g = rl[gi].g;
     const kindG = spec.gaps[g];
     for (let j = 0; j < n - 1; j++) {
-      const s = j < 5 ? j : 9 - j; // 0 sill, 1-2 door, 3 window band, 4 top
+      const s = j < nh ? catR[j] : catR[2 * nh - 1 - j];
       let m = PAINT;
       if (s === 0) m = TRIM;
       else if (s === 3 && (kindG === 'cabin' || kindG === 'glass')) m = GLASS;
@@ -219,14 +251,14 @@ export function makeCar(kind, opts = {}) {
       const cx = (p0[0] + p1[0] + p2[0] + p3[0]) / 4, cy = (p0[1] + p1[1] + p2[1] + p3[1]) / 4;
       // which way is "outside"? away from a line through the lower middle of the body
       // (low enough that the flat nose of the coupe still counts as a top side)
-      const yMid = (spec.rings[g].yb + spec.rings[g + 1].yb) / 2 + 0.2;
+      const yMid = (rl[gi].yb + rl[gi + 1].yb) / 2 + 0.2;
       mb.quadAuto(p0, p1, p2, p3, s === 4 ? [cx * 0.3, 1, 0] : [cx, cy - yMid, 0], 1);
     }
   }
   // close the back and the front
   for (const [ring, dir] of [[rings[0], -1], [rings[rings.length - 1], 1]]) {
     use(PAINT);
-    const cy = (ring[0][1] + ring[5][1]) / 2, z = ring[0][2];
+    const cy = (ring[0][1] + ring[nh][1]) / 2, z = ring[0][2];
     for (let j = 0; j < n; j++) {
       const a = ring[j], b = ring[(j + 1) % n]; // (the last piece closes the bottom)
       const i0 = mb.vertex(0, cy, z + dir * 0.03, 0, 0, dir, 0, 0);
