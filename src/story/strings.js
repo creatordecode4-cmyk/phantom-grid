@@ -112,7 +112,7 @@ export const STRINGS = {
     // ---- names ----
     'name.nate': 'NATE', 'name.theo': 'THEO', 'name.dante': 'DANTE', 'name.mace': 'MACE', 'name.wren': 'WREN',
     'name.solberg': 'DR. SOLBERG', 'name.woman': 'WOMAN', 'name.customer': 'CUSTOMER', 'name.guard': 'MERIDIAN GUARD', 'name.radio': 'RADIO',
-    'name.voicemail': 'SAVED MESSAGE', 'name.stranger1': 'MAN', 'name.stranger2': 'WOMAN',
+    'name.voicemail': 'SAVED MESSAGE', 'name.stranger1': 'MAN', 'name.stranger2': 'STRANGER',
     'name.harrow': 'CAPT. HARROW', 'name.drone': 'GUARD DRONE', 'name.reporter': 'REPORTER', 'name.mechanic': 'MECHANIC',
     'name.lena': 'LENA', 'name.wick': 'WICK', 'name.tidewalker': 'TIDEWALKER', 'name.girl': 'GIRL', 'name.static': 'STATIC',
     'name.wolf': 'CHROME WOLF', 'name.rigg': 'RIGG', 'name.sable': 'SABLE', 'name.novak': 'NOVAK', 'name.marshal': 'MARSHAL', 'name.racer': 'RACER',

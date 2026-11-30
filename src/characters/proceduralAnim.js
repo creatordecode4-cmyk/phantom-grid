@@ -123,6 +123,17 @@ export function createAnimator(THREE, rig, opts = {}) {
   const hipW = Math.abs(R.thigh_L.head[0]);
   const footHomeX = (Math.abs(R.foot_L.head[0]) + Math.abs(R.foot_R.head[0])) / 2 * 0.82;     // feet a bit closer than in the A-pose
   const hipInv = R.hips.world.clone().invert();
+  // How much higher the hips may stand than in the model's rest pose: many models stand with the knees a little bent
+  // in their rest pose (here up to ~17 degrees), which made the whole body look sunk, and when walking the hips sank
+  // even further ("lunges"). Standing upright, a person's knee is almost straight: about 5 degrees.
+  const standLift = (() => {
+    const d5 = Math.sqrt(thighLen * thighLen + shinLen * shinLen + 2 * thighLen * shinLen * Math.cos(5 * DEG));
+    const dx = Math.abs(Math.abs(R.thigh_L.head[0]) - footHomeX);
+    const now = R.thigh_L.head[1] - ankleH;
+    // (+ the small sink the body below always has: a leg near straight bends a lot for a few millimeters down -
+    //  7 mm made 17 degrees)
+    return clamp(Math.sqrt(Math.max(0, d5 * d5 - dx * dx)) - now + 0.006 * k, 0, 0.06 * k);
+  })();
 
   // ---- the pose we build every frame ----
   const world = {}, pos = {}, target = {}, delta = {}, hasTarget = {}, hasDelta = {};
@@ -486,10 +497,12 @@ export function createAnimator(THREE, rig, opts = {}) {
     // (a little up at each step, when the standing leg is straight under the body - more for a bouncy walk)
     // (highest when the standing leg passes under the body, lowest when both feet are down: twice in a cycle)
     const stepBob = (0.5 - 0.5 * Math.cos(2 * ph)) * 0.016 * G.bounce * k * m * wk;
-    const nominal = hipsRest.y - (0.012 + 0.03 * r) * k * m - 0.006 * k + breathe * 0.0025 * k - G.crouch * k * wk + stepBob;
+    const nominal = hipsRest.y + standLift * (1 - st.crouch) - (0.004 + 0.038 * r) * k * m - 0.006 * k + breathe * 0.0025 * k - G.crouch * k * wk + stepBob;
     let y = nominal + st.bob;
     hipsPos.set(lateralSway + shift, y, hipsRest.z + lerp(0, 0.03, r) * k * m * sgn);
-    const reach = legLen * 0.992;
+    // (how far a leg may stretch: to about 4 degrees of knee bend. 0.992 of the length looked safe, but a leg that is
+    //  almost straight bends a lot for a small shortening - 0.992 kept every knee bent by ~15 degrees)
+    const reach = Math.sqrt(thighLen * thighLen + shinLen * shinLen + 2 * thighLen * shinLen * Math.cos(4 * DEG));
     for (let q = 0; q < 2; q++) {
       tv.copy(restHead('thigh_' + SIDES[q].tag)).sub(hipsRest).applyQuaternion(bodyQ);     // hip joint relative to the hips bone
       const a = foot[q].ankle, dx = hipsPos.x + tv.x - a.x, dz = hipsPos.z + tv.z - a.z, flat = Math.min(reach * 0.98, Math.hypot(dx, dz));
@@ -497,7 +510,9 @@ export function createAnimator(THREE, rig, opts = {}) {
       if (step[q].planted || step[q].t > 0.8 || step[q].t < 0.12) y = Math.min(y, a.y + Math.sqrt(reach * reach - flat * flat) - tv.y);
     }
     // (soft, so the height does not jump from frame to frame)
-    st.drop += (Math.min(0, y - (nominal + st.bob)) - st.drop) * (1 - Math.exp(-22 * dt));
+    // (but never more than a few centimeters: a real walker's hips go up and down about 4 cm. Below that the legs stay
+    //  straighter and the heel of the back foot comes up instead - the body does not sink into a lunge)
+    st.drop += (Math.max(-lerp(0.035, 0.05, r) * k, Math.min(0, y - (nominal + st.bob))) - st.drop) * (1 - Math.exp(-22 * dt));
     hipsPos.y = nominal + st.bob + st.drop;
     // running: a short flight between the steps lifts the body
     st.bob = Math.max(0, Math.cos(ph * 2 - 5.4)) * 0.035 * k * r * m;
@@ -1290,5 +1305,8 @@ export function createAnimator(THREE, rig, opts = {}) {
     set crouch(v) { st.crouch = clamp(v, 0, 1); },
     // the state of the feet and the walk, for the ANIM TEST screen
     get gait() { return { moving: st.moving, run: st.run, phase: st.phase, crouch: st.crouch }; },
+    // (tests: the hips height in character space, under the rest height when the body sinks)
+    get hipsY() { return hipsPos.y - hipsRest.y; },
+    get legDims() { return { thighLen, shinLen, thighY: R.thigh_L.head[1], shinY: R.shin_L.head[1], footY: R.foot_L.head[1], ankleH, standLift, k, hipW, footHomeX }; },
   };
 }
