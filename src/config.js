@@ -21,6 +21,9 @@ export const CONFIG = {
   },
 
   // ----- TIME OF DAY -------------------------------------------------------
+  // the cinematic look while playing (0 = none .. 1 = like a film scene; the film scenes always have it all)
+  cineLook: 0.3,
+
   time: {
     dayLengthSeconds: 1440,  // 1 game day = 24 real minutes (one game hour = one real minute: sunset is not over in a moment)
     sunriseHour: 6.0,

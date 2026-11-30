@@ -59,7 +59,7 @@ import { createStreetLife } from './ai/streetLife.js';
 import { t } from './story/strings.js';
 import { GARAGE, PARKING } from './city/heroBuildings.js';
 import { takePortrait } from './ui/portrait.js';
-import { setCharacterFill, characterLight } from './characters/characterLook.js';
+import { setCharacterFill, setCharacterRim, characterLight } from './characters/characterLook.js';
 import { createInteriors } from './interiors/interiors.js';
 import { createRaces } from './race/raceManager.js';
 import { createSpectators } from './race/spectators.js';
@@ -235,7 +235,7 @@ async function boot() {
   scene.add(flashLight);
   const sirens = [], tags = [];
   const CAM_MODES = ['chase', 'close', 'hood', 'cockpit'];
-  let baseFov = CONFIG.camera.fov, fovNow = CONFIG.camera.fov, pixelH = 720, stars = 0, memoryNow = 0;
+  let baseFov = CONFIG.camera.fov, fovNow = CONFIG.camera.fov, pixelH = 720, stars = 0, memoryNow = 0, cineNow = 0.3;
   const missions = createMissions({ scene, city, vehicles, hud, sound });
 
   // ------------------------------------------------- Phase 4: the story
@@ -627,6 +627,9 @@ async function boot() {
       // (Chapter 8: a memory - the picture fades into the pale, cold look of a flashback and back out)
       memoryNow += ((S ? S.memory : 0) - memoryNow) * Math.min(1, dt * 2.2);
       if (postfx.setMemory) postfx.setMemory(memoryNow < 0.002 ? 0 : memoryNow);
+      // (the cinematic look: full in a film scene, a touch of it while playing - it glides, no jump at a cut)
+      cineNow += ((film ? 1 : CONFIG.cineLook ?? 0.3) - cineNow) * Math.min(1, dt * 1.6);
+      if (postfx.setCine) postfx.setCine(cineNow);
       hud.setWindscreen(!film && driving && rain > 0.3 && (view === 'hood' || view === 'cockpit') && !!vehicles.active && vehicles.active.isCar);
     }
     // ---- police: wanted stars, chasers, sirens, the flashing light ----
@@ -789,6 +792,9 @@ async function boot() {
       const lamp = TUN ? tunnelLampAt(camera.position.x, camera.position.y, camera.position.z) : 0;
       if (lamp > 0) setCharacterFill(fill * (0.5 + 1.3 * lamp), 1.0, 0.62 + 0.3 * (1 - lamp), 0.34 + 0.5 * (1 - lamp));
       else setCharacterFill(fill);
+      // the rim light (a cold edge round the people, like film lighting): strong in a film scene at night, a little
+      // while playing, almost none in full sun
+      setCharacterRim((0.06 + 0.3 * cineNow) * (0.25 + 0.75 * (1 - bright)) / Math.max(li.exposure || 1, 0.25));
     }
     // (in a film scene the near detail - props, the docks' crews and machines - is around the CAMERA, which may be
     //  far from where the player stands: nothing pops in or is missing in the shot)

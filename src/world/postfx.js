@@ -133,6 +133,7 @@ export function createPostFX(renderer) {
     uSpeed: { value: 0 },                              // 0..1: speed blur at the edges of the picture
     uMemory: { value: 0 },                             // 0..1: a memory (Chapter 8's flashback): pale, cold, grainy
     uSharp: { value: 0 },                              // 0 = no sharpening .. 1 = the most
+    uCine: { value: 0 },                               // 0..1: the cinematic grade (film scenes 1, playing a little)
   };
   const final = pass(/* glsl */ `
     uniform sampler2D tScene;
@@ -147,6 +148,7 @@ export function createPostFX(renderer) {
     uniform vec3 uSunGlow;
     uniform float uSpeed;
     uniform float uSharp;
+    uniform float uCine;
     varying vec2 vUv;
     float hash( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
     void main() {
@@ -169,7 +171,18 @@ export function createPostFX(renderer) {
         float sk = uSpeed * smoothstep( 0.03, 0.42, dot( sd, sd ) ) * 0.075;
         col = ( col + texture2D( tScene, vUv - sd * sk ).rgb + texture2D( tScene, vUv - sd * sk * 2.0 ).rgb + texture2D( tScene, vUv - sd * sk * 3.0 ).rgb ) * 0.25;
       }
-      col += texture2D( tBloom, vUv ).rgb * uBloom;
+      // ---- CINEMATIC: a lens with little depth of field - the edges of the picture go soft, the middle stays sharp ----
+      if ( uCine > 0.01 ) {
+        vec2 cd = ( vUv - vec2( 0.5, 0.52 ) ) * vec2( 1.0, 1.25 );
+        float soft = smoothstep( 0.06, 0.32, dot( cd, cd ) ) * uCine;
+        if ( soft > 0.01 ) {
+          vec2 px = soft * 2.2 / uRes;
+          vec3 b = texture2D( tScene, vUv + vec2( px.x, px.y ) ).rgb + texture2D( tScene, vUv + vec2( -px.x, px.y ) ).rgb
+                 + texture2D( tScene, vUv + vec2( px.x, -px.y ) ).rgb + texture2D( tScene, vUv + vec2( -px.x, -px.y ) ).rgb;
+          col = mix( col, b * 0.25, min( 1.0, soft * 1.2 ) );
+        }
+      }
+      col += texture2D( tBloom, vUv ).rgb * uBloom * ( 1.0 + 0.6 * uCine );
       // ---- sun glow + a subtle lens flare (only while the sun can be seen) ----
       if ( uSunGlow.r + uSunGlow.g + uSunGlow.b > 0.0001 ) {
         vec2 asp = vec2( uRes.x / uRes.y, 1.0 );
@@ -204,6 +217,23 @@ export function createPostFX(renderer) {
       float l2 = dot( col, vec3( 0.2126, 0.7152, 0.0722 ) );
       float chroma = max( col.r, max( col.g, col.b ) ) - min( col.r, min( col.g, col.b ) );
       col = mix( vec3( l2 ), col, 1.0 + 0.2 * ( 1.0 - chroma ) );
+      // ---- CINEMATIC GRADE (like the films' teal look): cold teal-cyan shadows and mid tones, a little less color,
+      //      deeper blacks with a hard S-curve, the light parts slightly warm; skin keeps some of its color ----
+      if ( uCine > 0.001 ) {
+        float lc = dot( col, vec3( 0.2126, 0.7152, 0.0722 ) );
+        vec3 g = pow( col, vec3( 0.86 ) );                                        // the mid tones up (night scenes stay readable)
+        g = mix( vec3( dot( g, vec3( 0.2126, 0.7152, 0.0722 ) ) ), g, 0.78 );    // less color
+        g = mix( g, g * g * ( 3.0 - 2.0 * g ), 0.35 );                            // contrast
+        g *= mix( vec3( 0.84, 1.0, 1.06 ), vec3( 1.03, 1.0, 0.96 ), smoothstep( 0.2, 0.8, lc ) );  // teal low, warm high
+        // (night blue turns into deep teal: in the dark parts blue pulls green up with it - not lavender)
+        float sh = 1.0 - smoothstep( 0.0, 0.45, lc );
+        g.g = mix( g.g, max( g.g, g.b * 0.88 ), sh * 0.75 );
+        g.r *= 1.0 - 0.25 * sh;
+        float skin = smoothstep( 0.04, 0.16, col.r - col.b ) * ( 1.0 - smoothstep( 0.55, 0.9, lc ) );
+        g = mix( g, mix( g, col, 0.5 ), skin );
+        col = mix( col, g, uCine );
+        col *= 1.0 - uCine * 0.3 * smoothstep( 0.12, 0.75, dot( q, q ) * 2.0 );   // heavier corners
+      }
       // A MEMORY (the flashback of Chapter 8): most of the color goes, a cold blue-green stays, the blacks are lifted
       // like old film, the corners close in
       if ( uMemory > 0.001 ) {
@@ -295,6 +325,8 @@ export function createPostFX(renderer) {
   function setSpeed(k) { finalUniforms.uSpeed.value = k; }
   // 0 = off .. 1 = a memory (the flashback of Chapter 8)
   function setMemory(k) { finalUniforms.uMemory.value = k; }
+  // 0 = off .. 1 = the full cinematic look (film scenes)
+  function setCine(k) { finalUniforms.uCine.value = k; }
 
-  return { supported, resize, render, setQuality, setSun, setSpeed, setMemory };
+  return { supported, resize, render, setQuality, setSun, setSpeed, setMemory, setCine };
 }
