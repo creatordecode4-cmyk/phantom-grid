@@ -36,7 +36,13 @@
 // shared by all characters: color x strength of the fill light
 // (uPgHeadBand: how far below the chin the head's matt skin fades out into the neck, meters. A short fade drew a
 //  line round the neck where the shine of the skin changed - in a close-up it looked like a cut.)
-export const characterLight = { uPgCharFill: { value: [0, 0, 0] }, uPgHeadBand: { value: 0.1 } };
+// uPgRim: color x strength of the RIM light - the thin cold edge of light that film lighting puts round a person
+//  (a light from behind), so they stand out from a dark background
+export const characterLight = { uPgCharFill: { value: [0, 0, 0] }, uPgHeadBand: { value: 0.1 }, uPgRim: { value: [0, 0, 0] } };
+export function setCharacterRim(power, r = 0.55, g = 0.85, b = 1) {
+  const v = characterLight.uPgRim.value;
+  v[0] = power * r; v[1] = power * g; v[2] = power * b;
+}
 
 // Sets the fill light. power: 0 = off; about 0.1 is a clear but soft light at night.
 export function setCharacterFill(power, r = 1, g = 0.96, b = 0.9) {
@@ -57,6 +63,7 @@ export function applyCharacterLook(material, chinY, mouth = null, detail = null)
   material.onBeforeCompile = (shader, renderer) => {
     if (before) before(shader, renderer);
     shader.uniforms.uPgCharFill = characterLight.uPgCharFill;
+    shader.uniforms.uPgRim = characterLight.uPgRim;
     shader.uniforms.uPgChin = chin;
     shader.uniforms.uPgHeadBand = characterLight.uPgHeadBand;
     if (D) Object.assign(shader.uniforms, D);
@@ -97,7 +104,7 @@ export function applyCharacterLook(material, chinY, mouth = null, detail = null)
         '#endif',
       ].join('\n'));
     shader.fragmentShader = def + shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uPgCharFill;\nvarying float vPgHead;\n#ifdef PG_MOUTH\nvarying vec2 vPgLip;\nvarying float vPgOpen;\n#endif\n' + DETAIL_COMMON)
+      .replace('#include <common>', '#include <common>\nuniform vec3 uPgCharFill, uPgRim;\nvarying float vPgHead;\n#ifdef PG_MOUTH\nvarying vec2 vPgLip;\nvarying float vPgOpen;\n#endif\n' + DETAIL_COMMON)
       // the stretched skin between the lips (its side value is between 0 and 1 there) is the inside of the mouth
       .replace('#include <map_fragment>', [
         '#include <map_fragment>',
@@ -120,6 +127,8 @@ export function applyCharacterLook(material, chinY, mouth = null, detail = null)
         '\t{',
         '\t\tfloat pgFacing = saturate( dot( normal, normalize( vViewPosition ) ) );',
         '\t\ttotalEmissiveRadiance += diffuseColor.rgb * uPgCharFill * ( 0.3 + 0.7 * pgFacing );',
+        '\t\tfloat pgRim = pow( 1.0 - pgFacing, 3.0 );',
+        '\t\ttotalEmissiveRadiance += uPgRim * pgRim * ( 0.35 + 0.65 * diffuseColor.rgb );',
         '\t}',
         DETAIL_EYELIGHT,
       ].join('\n'));
