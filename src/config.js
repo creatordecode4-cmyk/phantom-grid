@@ -22,7 +22,7 @@ export const CONFIG = {
 
   // ----- TIME OF DAY -------------------------------------------------------
   time: {
-    dayLengthSeconds: 720,   // 1 game day = 12 real minutes
+    dayLengthSeconds: 1440,  // 1 game day = 24 real minutes (one game hour = one real minute: sunset is not over in a moment)
     sunriseHour: 6.0,
     sunsetHour: 19.0,
     startHour: 18.15,        // the game starts at golden hour

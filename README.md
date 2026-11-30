@@ -84,7 +84,7 @@ Open the GitHub Pages address of this repository (see "Publish on GitHub Pages" 
 | Story: answer | tap one of the two answers | click it |
 | Story: the limiter | the big red `LIMITER OFF` button | `Enter` or `O` |
 
-One game day lasts 12 real minutes. The game starts at golden hour.
+One game day lasts 24 real minutes (one game hour is one real minute). The game starts at golden hour.
 
 ### Quality levels
 
